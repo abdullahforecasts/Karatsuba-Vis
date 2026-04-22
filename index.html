@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Karatsuba Visualizer</title>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@300;400;500;600;700&family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #1e2433;
+  --bg2: #252d3f;
+  --node-bg: #2a3348;
+  --node-border: #e07b5a;
+  --teal: #4ecdc4;
+  --orange: #e07b5a;
+  --blue: #7eb8f7;
+  --green: #5cf8c8;
+  --yellow: #f7c948;
+  --muted: #8892a4;
+  --text: #dce4f0;
+  --line: #4ecdc4;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Fira Code', monospace;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* TOP BAR */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 32px;
+  background: var(--bg2);
+  border-bottom: 1px solid #2f3a52;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.topbar-title {
+  font-family: 'Outfit', sans-serif;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--teal);
+  letter-spacing: 0.5px;
+}
+
+.topbar-title span { color: var(--orange); }
+
+.input-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.inp-label {
+  font-size: 12px;
+  color: var(--muted);
+  letter-spacing: 1px;
+}
+
+.inp {
+  background: var(--bg);
+  border: 1.5px solid #3a4560;
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-family: 'Fira Code', monospace;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--orange);
+  width: 120px;
+  outline: none;
+  transition: border-color .2s;
+}
+.inp:focus { border-color: var(--teal); }
+
+.btn {
+  font-family: 'Outfit', sans-serif;
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 1px;
+  border: none;
+  border-radius: 8px;
+  padding: 9px 22px;
+  cursor: pointer;
+  transition: transform .15s, opacity .15s;
+}
+.btn:hover { transform: translateY(-1px); opacity: .9; }
+.btn:active { transform: translateY(0); }
+
+.btn-run { background: var(--teal); color: #1e2433; }
+.btn-nav { background: #2f3a52; color: var(--text); }
+.btn-nav:disabled { opacity: .35; cursor: default; transform: none; }
+
+.nav-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.step-counter {
+  font-size: 13px;
+  color: var(--muted);
+  min-width: 70px;
+  text-align: center;
+}
+
+/* MAIN CANVAS */
+.canvas-wrap {
+  flex: 1;
+  overflow: auto;
+  position: relative;
+  padding: 30px 20px 40px;
+}
+
+#vis-svg {
+  position: absolute;
+  top: 0; left: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+#vis-canvas {
+  position: relative;
+  z-index: 1;
+}
+
+/* NODE */
+.k-node {
+  position: absolute;
+  background: var(--node-bg);
+  border: 2px solid var(--node-border);
+  border-radius: 8px;
+  padding: 10px 16px;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 500;
+  opacity: 0;
+  transform: scale(0.85);
+  transition: opacity .35s ease, transform .35s ease;
+  cursor: default;
+  min-width: 120px;
+  text-align: center;
+}
+
+.k-node.visible {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.k-node .fn { color: var(--teal); font-style: italic; font-weight: 600; }
+.k-node .num-a { color: var(--orange); }
+.k-node .num-b { color: var(--blue); }
+.k-node .sep { color: var(--muted); }
+
+/* result badge */
+.k-node .res-badge {
+  display: block;
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--yellow);
+  border-top: 1px solid #3a4560;
+  padding-top: 5px;
+}
+
+/* split annotation on edge */
+.edge-label {
+  position: absolute;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--teal);
+  opacity: 0;
+  transition: opacity .3s;
+  pointer-events: none;
+  background: var(--bg);
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+.edge-label.visible { opacity: 1; }
+
+/* INFO PANEL */
+.info-panel {
+  flex-shrink: 0;
+  background: var(--bg2);
+  border-top: 1px solid #2f3a52;
+  padding: 16px 32px;
+  min-height: 72px;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.info-icon {
+  font-size: 22px;
+  flex-shrink: 0;
+}
+
+.info-text {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.8;
+}
+
+.info-text strong { color: var(--text); }
+.info-text .hl-a { color: var(--orange); font-weight: 600; }
+.info-text .hl-b { color: var(--blue); font-weight: 600; }
+.info-text .hl-t { color: var(--teal); font-weight: 600; }
+.info-text .hl-y { color: var(--yellow); font-weight: 600; }
+
+/* PROGRESS BAR */
+.progress-bar-wrap {
+  height: 3px;
+  background: #2f3a52;
+  flex-shrink: 0;
+}
+.progress-bar {
+  height: 100%;
+  background: linear-gradient(90deg, var(--teal), var(--orange));
+  transition: width .3s;
+}
+
+/* C++ code panel */
+.code-toggle-btn {
+  font-family: 'Outfit', sans-serif;
+  font-weight: 600;
+  font-size: 12px;
+  background: transparent;
+  border: 1px solid #3a4560;
+  border-radius: 6px;
+  color: var(--muted);
+  padding: 6px 14px;
+  cursor: pointer;
+  transition: color .2s, border-color .2s;
+}
+.code-toggle-btn:hover { color: var(--teal); border-color: var(--teal); }
+
+.code-panel {
+  display: none;
+  background: #141922;
+  border-top: 1px solid #2f3a52;
+  padding: 20px 32px;
+  overflow-x: auto;
+  flex-shrink: 0;
+}
+.code-panel.open { display: block; }
+
+pre {
+  font-family: 'Fira Code', monospace;
+  font-size: 13px;
+  line-height: 1.9;
+  color: var(--text);
+}
+.kw { color: #c678dd; }
+.fn-name { color: var(--teal); font-style: italic; }
+.var-a { color: var(--orange); }
+.var-b { color: var(--blue); }
+.cm { color: #5c6a84; }
+.num { color: var(--yellow); }
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="topbar-title"><span>k</span>aratsuba visualizer</div>
+
+  <div class="input-row">
+    <span class="inp-label">x =</span>
+    <input class="inp" id="nx" type="number" value="146123">
+    <span class="inp-label">y =</span>
+    <input class="inp" id="ny" type="number" value="352120">
+    <button class="btn btn-run" onclick="runVis()">RUN</button>
+    <button class="code-toggle-btn" onclick="toggleCode()">C++ CODE</button>
+  </div>
+
+  <div class="nav-row">
+    <button class="btn btn-nav" id="btn-prev" onclick="stepBack()" disabled>← PREV</button>
+    <span class="step-counter" id="step-ctr">0 / 0</span>
+    <button class="btn btn-nav" id="btn-next" onclick="stepForward()" disabled>NEXT →</button>
+  </div>
+</div>
+
+<!-- PROGRESS -->
+<div class="progress-bar-wrap"><div class="progress-bar" id="pbar" style="width:0%"></div></div>
+
+<!-- CANVAS -->
+<div class="canvas-wrap" id="canvas-wrap">
+  <svg id="vis-svg"></svg>
+  <div id="vis-canvas"></div>
+</div>
+
+<!-- INFO PANEL -->
+<div class="info-panel">
+  <div class="info-icon">💡</div>
+  <div class="info-text" id="info-text">Enter two integers and press <strong>RUN</strong> to begin the step-by-step walkthrough.</div>
+</div>
+
+<!-- C++ CODE -->
+<div class="code-panel" id="code-panel">
+<pre><span class="kw">#include</span> &lt;iostream&gt;
+<span class="kw">#include</span> &lt;string&gt;
+<span class="kw">#include</span> &lt;algorithm&gt;
+<span class="kw">using namespace</span> std;
+
+<span class="kw">long long</span> <span class="fn-name">karatsuba</span>(<span class="kw">long long</span> <span class="var-a">x</span>, <span class="kw">long long</span> <span class="var-b">y</span>) {
+    <span class="cm">// Base case</span>
+    <span class="kw">if</span> (<span class="var-a">x</span> &lt; <span class="num">10</span> || <span class="var-b">y</span> &lt; <span class="num">10</span>) <span class="kw">return</span> <span class="var-a">x</span> * <span class="var-b">y</span>;
+
+    <span class="kw">int</span> n    = max(to_string(<span class="var-a">x</span>).size(), to_string(<span class="var-b">y</span>).size());
+    <span class="kw">int</span> half = n / <span class="num">2</span>;
+    <span class="kw">long long</span> p = pow(<span class="num">10</span>, half);
+
+    <span class="cm">// Split:  x = a * 10^half + b</span>
+    <span class="cm">//         y = c * 10^half + d</span>
+    <span class="kw">long long</span> <span class="var-a">a</span> = <span class="var-a">x</span> / p,  <span class="var-b">b</span> = <span class="var-a">x</span> % p;
+    <span class="kw">long long</span> <span class="var-a">c</span> = <span class="var-b">y</span> / p,  <span class="var-b">d</span> = <span class="var-b">y</span> % p;
+
+    <span class="cm">// 3 recursive calls</span>
+    <span class="kw">long long</span> ac          = <span class="fn-name">karatsuba</span>(<span class="var-a">a</span>, <span class="var-a">c</span>);
+    <span class="kw">long long</span> bd          = <span class="fn-name">karatsuba</span>(<span class="var-b">b</span>, <span class="var-b">d</span>);
+    <span class="kw">long long</span> ad_plus_bc  = <span class="fn-name">karatsuba</span>(<span class="var-a">a</span> + <span class="var-b">b</span>, <span class="var-a">c</span> + <span class="var-b">d</span>) - ac - bd;
+
+    <span class="kw">return</span> ac * (p*p) + ad_plus_bc * p + bd;
+}
+
+<span class="kw">int</span> main() {
+    <span class="kw">long long</span> x = <span class="num">146123</span>, y = <span class="num">352120</span>;
+    cout &lt;&lt; x &lt;&lt; <span class="num">" * "</span> &lt;&lt; y &lt;&lt; <span class="num">" = "</span> &lt;&lt; <span class="fn-name">karatsuba</span>(x, y) &lt;&lt; endl;
+    <span class="kw">return</span> <span class="num">0</span>;
+}
+</pre>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+//  KARATSUBA TREE BUILDER
+// ═══════════════════════════════════════════════════════
+let nodeCounter = 0;
+
+function buildTree(x, y, depth = 0) {
+  const id = nodeCounter++;
+  const node = { id, x, y, depth, children: [], result: null, isBase: false,
+                  a: null, b: null, c: null, d: null, half: null };
+
+  if (x < 10 || y < 10) {
+    node.result  = x * y;
+    node.isBase  = true;
+    return node;
+  }
+
+  const n    = Math.max(String(x).length, String(y).length);
+  const half = Math.floor(n / 2);
+  const p    = Math.pow(10, half);
+
+  const a = Math.floor(x / p), b = x % p;
+  const c = Math.floor(y / p), d = y % p;
+
+  node.a = a; node.b = b; node.c = c; node.d = d; node.half = half;
+
+  const acNode         = buildTree(a,     c,     depth + 1);
+  const bdNode         = buildTree(b,     d,     depth + 1);
+  const adpbcNode      = buildTree(a + b, c + d, depth + 1);
+
+  const ac        = acNode.result;
+  const bd        = bdNode.result;
+  const ad_plus_bc = adpbcNode.result - ac - bd;
+
+  node.result     = ac * Math.pow(10, 2 * half) + ad_plus_bc * p + bd;
+  node.ac         = ac;
+  node.bd         = bd;
+  node.ad_plus_bc = ad_plus_bc;
+
+  // label children: ac, bd, (a+b)(c+d)
+  acNode._label    = ac;
+  bdNode._label    = bd;
+  adpbcNode._label = ad_plus_bc;
+  acNode._role     = 'ac';
+  bdNode._role     = 'bd';
+  adpbcNode._role  = 'ad+bc';
+
+  node.children = [acNode, adpbcNode, bdNode];
+  return node;
+}
+
+// ═══════════════════════════════════════════════════════
+//  LAYOUT  (simple level-order with spacing)
+// ═══════════════════════════════════════════════════════
+const NODE_W  = 160;
+const NODE_H  = 62;
+const H_GAP   = 30;
+const V_GAP   = 90;
+
+function layoutTree(root) {
+  // Assign positions bottom-up via leaf count
+  function leafCount(n) {
+    if (!n.children.length) return 1;
+    return n.children.reduce((s, c) => s + leafCount(c), 0);
+  }
+
+  function assign(n, x, y) {
+    n._lx = x; n._ly = y;
+    if (!n.children.length) return;
+    const total = leafCount(n) * (NODE_W + H_GAP) - H_GAP;
+    let cx = x - total / 2 + (NODE_W + H_GAP) / 2 * 0;
+    let offset = x - (n.children.reduce((s, c) => s + leafCount(c), 0) * (NODE_W + H_GAP) - H_GAP) / 2;
+    n.children.forEach(c => {
+      const cLeaves = leafCount(c);
+      const cWidth  = cLeaves * (NODE_W + H_GAP) - H_GAP;
+      assign(c, offset + cWidth / 2, y + NODE_H + V_GAP);
+      offset += cWidth + H_GAP;
+    });
+  }
+
+  assign(root, 0, 0);
+
+  // Shift so min x = margin
+  let minX = Infinity, maxX = -Infinity, maxY = -Infinity;
+  function walk(n) {
+    minX = Math.min(minX, n._lx - NODE_W / 2);
+    maxX = Math.max(maxX, n._lx + NODE_W / 2);
+    maxY = Math.max(maxY, n._ly + NODE_H);
+    n.children.forEach(walk);
+  }
+  walk(root);
+  const marginX = 40, marginY = 40;
+  function shift(n) {
+    n._lx -= minX - marginX;
+    n._ly += marginY;
+    n.children.forEach(shift);
+  }
+  shift(root);
+  return { totalW: maxX - minX + marginX * 2, totalH: maxY + marginY + 60 };
+}
+
+// ═══════════════════════════════════════════════════════
+//  STEPS GENERATOR  (DFS pre-order reveal)
+// ═══════════════════════════════════════════════════════
+// Each step is either: { type:'node', node } or { type:'result', node } or { type:'edge', parent, child }
+function generateSteps(root) {
+  const steps = [];
+  function dfs(n, parent) {
+    steps.push({ type: 'node', node: n, parent });
+    if (parent) steps.push({ type: 'edge', parent, child: n });
+    if (n.children.length) {
+      steps.push({ type: 'split', node: n });
+      n.children.forEach(c => dfs(c, n));
+      steps.push({ type: 'result', node: n });
+      if (parent) steps.push({ type: 'edge-label', parent, child: n });
+    }
+  }
+  dfs(root, null);
+  return steps;
+}
+
+// ═══════════════════════════════════════════════════════
+//  INFO MESSAGES
+// ═══════════════════════════════════════════════════════
+function infoFor(step) {
+  const n = step.node;
+  if (step.type === 'node') {
+    if (n.isBase) return `<strong>Base case:</strong> <span class="hl-a">k(${n.x}, ${n.y})</span> → single digit, return <span class="hl-y">${n.x} × ${n.y} = ${n.result}</span>`;
+    return `Calling <span class="hl-t">k(${n.x}, ${n.y})</span> — will split into 3 recursive sub-calls.`;
+  }
+  if (step.type === 'split') {
+    return `Split at 10<sup>${n.half}</sup>: <span class="hl-a">a=${n.a}, b=${n.b}</span> &nbsp;|&nbsp; <span class="hl-b">c=${n.c}, d=${n.d}</span><br>
+            Sub-calls: <span class="hl-t">k(a,c)=k(${n.a},${n.c})</span> &nbsp; <span class="hl-t">k(a+b,c+d)=k(${n.a+n.b},${n.c+n.d})</span> &nbsp; <span class="hl-t">k(b,d)=k(${n.b},${n.d})</span>`;
+  }
+  if (step.type === 'result') {
+    return `<strong>Combine</strong> for k(${n.x},${n.y}): ac=${n.ac}, bd=${n.bd}, ad+bc=${n.ad_plus_bc}<br>
+            ac×10<sup>${2*n.half}</sup> + (ad+bc)×10<sup>${n.half}</sup> + bd = <span class="hl-y">${n.result.toLocaleString()}</span>`;
+  }
+  if (step.type === 'edge') return `Drawing connection from <span class="hl-t">k(${step.parent.x},${step.parent.y})</span> → <span class="hl-a">k(${step.child.x},${step.child.y})</span>`;
+  if (step.type === 'edge-label') return `Result <span class="hl-y">${step.child._label}</span> propagates back to parent.`;
+  return '';
+}
+
+// ═══════════════════════════════════════════════════════
+//  RENDERER
+// ═══════════════════════════════════════════════════════
+let steps = [], currentStep = -1;
+let nodeEls = {}, edgeEls = {}, edgeLabelEls = {}, resultShown = new Set();
+let svgEl, canvasEl;
+
+function runVis() {
+  const x = parseInt(document.getElementById('nx').value);
+  const y = parseInt(document.getElementById('ny').value);
+  if (isNaN(x) || isNaN(y) || x < 0 || y < 0) { alert('Enter valid non-negative integers.'); return; }
+  if (x > 9999999 || y > 9999999) { alert('Please use integers ≤ 9,999,999 for a readable tree.'); return; }
+
+  nodeCounter = 0;
+  const root = buildTree(x, y);
+  const { totalW, totalH } = layoutTree(root);
+
+  steps = generateSteps(root);
+  currentStep = -1;
+  nodeEls = {}; edgeEls = {}; edgeLabelEls = {}; resultShown = new Set();
+
+  svgEl    = document.getElementById('vis-svg');
+  canvasEl = document.getElementById('vis-canvas');
+  svgEl.innerHTML    = '';
+  canvasEl.innerHTML = '';
+
+  const wrap = document.getElementById('canvas-wrap');
+  svgEl.setAttribute('width',  totalW);
+  svgEl.setAttribute('height', totalH);
+  svgEl.style.width  = totalW + 'px';
+  svgEl.style.height = totalH + 'px';
+  canvasEl.style.width  = totalW + 'px';
+  canvasEl.style.height = totalH + 'px';
+
+  // Pre-create all DOM elements (hidden)
+  function createAll(n) {
+    // node
+    const el = document.createElement('div');
+    el.className = 'k-node';
+    el.style.left   = (n._lx - NODE_W / 2) + 'px';
+    el.style.top    = n._ly + 'px';
+    el.style.width  = NODE_W + 'px';
+    el.innerHTML = nodeHTML(n);
+    canvasEl.appendChild(el);
+    nodeEls[n.id] = el;
+
+    // edges to children
+    n.children.forEach(c => {
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      line.setAttribute('stroke', '#4ecdc4');
+      line.setAttribute('stroke-width', '1.8');
+      line.setAttribute('opacity', '0');
+      line.setAttribute('x1', n._lx);
+      line.setAttribute('y1', n._ly + NODE_H);
+      line.setAttribute('x2', c._lx);
+      line.setAttribute('y2', c._ly);
+      svgEl.appendChild(line);
+      edgeEls[`${n.id}-${c.id}`] = line;
+
+      // edge label
+      const labelEl = document.createElement('div');
+      labelEl.className = 'edge-label';
+      const midX = (n._lx + c._lx) / 2 - 20;
+      const midY = (n._ly + NODE_H + c._ly) / 2 - 10;
+      labelEl.style.left = midX + 'px';
+      labelEl.style.top  = midY + 'px';
+      labelEl.textContent = c._label !== undefined ? c._label : '';
+      canvasEl.appendChild(labelEl);
+      edgeLabelEls[`${n.id}-${c.id}`] = labelEl;
+
+      createAll(c);
+    });
+  }
+  createAll(root);
+
+  document.getElementById('btn-next').disabled = false;
+  document.getElementById('btn-prev').disabled = true;
+  updateCounter();
+  document.getElementById('info-text').innerHTML = `Press <strong>NEXT →</strong> to start. Total steps: <strong>${steps.length}</strong>`;
+}
+
+function nodeHTML(n) {
+  if (n.isBase) {
+    return `<span class="fn">k</span><span class="sep">(</span><span class="num-a">${n.x}</span><span class="sep">, </span><span class="num-b">${n.y}</span><span class="sep">)</span>`;
+  }
+  return `<span class="fn">k</span><span class="sep">(</span><span class="num-a">${n.x}</span><span class="sep">, </span><span class="num-b">${n.y}</span><span class="sep">)</span>`;
+}
+
+function applyStep(idx) {
+  if (idx < 0 || idx >= steps.length) return;
+  const s = steps[idx];
+  const n = s.node;
+
+  if (s.type === 'node') {
+    nodeEls[n.id].classList.add('visible');
+    // show result badge if base
+    if (n.isBase) {
+      const res = nodeEls[n.id].querySelector('.res-badge');
+      if (!res) {
+        const badge = document.createElement('span');
+        badge.className = 'res-badge';
+        badge.textContent = '= ' + n.result.toLocaleString();
+        nodeEls[n.id].appendChild(badge);
+      }
+    }
+  }
+  if (s.type === 'edge') {
+    const key = `${s.parent.id}-${s.child.id}`;
+    if (edgeEls[key]) edgeEls[key].setAttribute('opacity', '1');
+  }
+  if (s.type === 'result') {
+    if (!resultShown.has(n.id)) {
+      resultShown.add(n.id);
+      const badge = document.createElement('span');
+      badge.className = 'res-badge';
+      badge.textContent = '= ' + n.result.toLocaleString();
+      nodeEls[n.id].appendChild(badge);
+    }
+  }
+  if (s.type === 'edge-label') {
+    const key = `${s.parent.id}-${s.child.id}`;
+    if (edgeLabelEls[key]) edgeLabelEls[key].classList.add('visible');
+  }
+}
+
+function unapplyStep(idx) {
+  if (idx < 0 || idx >= steps.length) return;
+  const s = steps[idx];
+  const n = s.node;
+
+  if (s.type === 'node') {
+    nodeEls[n.id].classList.remove('visible');
+    const badge = nodeEls[n.id].querySelector('.res-badge');
+    if (badge && n.isBase) badge.remove();
+  }
+  if (s.type === 'edge') {
+    const key = `${s.parent.id}-${s.child.id}`;
+    if (edgeEls[key]) edgeEls[key].setAttribute('opacity', '0');
+  }
+  if (s.type === 'result') {
+    resultShown.delete(n.id);
+    const badge = nodeEls[n.id].querySelector('.res-badge');
+    if (badge) badge.remove();
+  }
+  if (s.type === 'edge-label') {
+    const key = `${s.parent.id}-${s.child.id}`;
+    if (edgeLabelEls[key]) edgeLabelEls[key].classList.remove('visible');
+  }
+}
+
+function stepForward() {
+  if (currentStep + 1 >= steps.length) return;
+  currentStep++;
+  applyStep(currentStep);
+  document.getElementById('info-text').innerHTML = infoFor(steps[currentStep]);
+  updateCounter();
+  document.getElementById('btn-prev').disabled = false;
+  if (currentStep + 1 >= steps.length) document.getElementById('btn-next').disabled = true;
+}
+
+function stepBack() {
+  if (currentStep < 0) return;
+  unapplyStep(currentStep);
+  currentStep--;
+  document.getElementById('info-text').innerHTML = currentStep >= 0 ? infoFor(steps[currentStep]) : 'Press <strong>NEXT →</strong> to continue.';
+  updateCounter();
+  document.getElementById('btn-next').disabled = false;
+  if (currentStep < 0) document.getElementById('btn-prev').disabled = true;
+}
+
+function updateCounter() {
+  document.getElementById('step-ctr').textContent = `${Math.max(0, currentStep + 1)} / ${steps.length}`;
+  const pct = steps.length ? ((currentStep + 1) / steps.length * 100) : 0;
+  document.getElementById('pbar').style.width = pct + '%';
+}
+
+function toggleCode() {
+  document.getElementById('code-panel').classList.toggle('open');
+}
+
+// Keyboard nav
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); stepForward(); }
+  if (e.key === 'ArrowLeft') { e.preventDefault(); stepBack(); }
+});
+
+// Auto-run on load
+window.onload = () => runVis();
+</script>
+</body>
+</html>
